@@ -1,6 +1,6 @@
-import json
 import sys
 from typing import List, Optional, Dict, Union
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from jobspy import scrape_jobs
 import pandas as pd
 import numpy as np
@@ -112,6 +112,55 @@ def filter_jobs(jobs: List[dict], hours_old: int) -> List[dict]:
     return filtered
 
 
+def scrape_single_task(
+    strategy: dict,
+    location: str,
+    keyword: str,
+    site_names: List[str],
+    results_wanted: int,
+    hours_old: int
+) -> List[dict]:
+    """Helper function to run a single scrape task inside a thread."""
+    try:
+        # Append suffix for Hybrid (e.g., "Software Engineer Hybrid")
+        search_term = f"{keyword}{strategy.get('keyword_suffix', '')}"
+        
+        print(f"Scraping: {search_term} | Loc: {location} | Strat: {strategy['name']}", file=sys.stderr)
+        
+        jobs_df = scrape_jobs(
+            site_name=site_names,
+            search_term=search_term,
+            location=location,
+            results_wanted=results_wanted,
+            hours_old=hours_old,
+            is_remote=strategy['is_remote'],
+            job_type=strategy['job_type']
+        )
+        
+        found_jobs = []
+        if not jobs_df.empty:
+            # Convert to dict
+            jobs_df = jobs_df.where(pd.notna(jobs_df), None)
+            jobs_list = jobs_df.to_dict(orient="records")
+            
+            # Add metadata
+            for job in jobs_list:
+                job = clean_nan_values(job)
+                job['_strategy_name'] = strategy['name']
+                job['_priority'] = strategy['priority']
+                found_jobs.append(job)
+                
+            print(f"Found {len(jobs_list)} jobs for {search_term} in {location}", file=sys.stderr)
+        else:
+            print(f"No jobs found for {search_term} in {location}", file=sys.stderr)
+            
+        return found_jobs
+
+    except Exception as e:
+        print(f"Error scraping {search_term} in {location}: {str(e)}", file=sys.stderr)
+        return []
+
+
 def scrape_jobs_by_keyword(
     titles: List[str],
     skills: List[str],
@@ -120,11 +169,7 @@ def scrape_jobs_by_keyword(
     site_names: Optional[List[str]] = None,
 ) -> dict:
     """
-    Scrape jobs using a personalized priority strategy:
-    1. Lebanon / Remote
-    2. Lebanon / Hybrid
-    3. Gulf (Saudi, UAE) / Remote
-    4. Gulf / Hybrid
+    Scrape jobs using a personalized priority strategy in PARALLEL.
     """
     
     if site_names is None:
@@ -143,49 +188,37 @@ def scrape_jobs_by_keyword(
     ]
     
     all_jobs = []
-    
+    tasks = []
+
+    # Prepare tasks for parallel execution
     for strategy in strategies:
-        print(f"\n{'='*60}", file=sys.stderr)
-        print(f"Executing Strategy: {strategy['name']} (Priority {strategy['priority']})", file=sys.stderr)
-        print(f"{'='*60}", file=sys.stderr)
-        
         for location in strategy['locations']:
             for keyword in keywords:
-                try:
-                    # Append suffix for Hybrid (e.g., "Software Engineer Hybrid")
-                    search_term = f"{keyword}{strategy.get('keyword_suffix', '')}"
-                    
-                    print(f"Scraping: {search_term} | Loc: {location} | Type: {'Remote' if strategy['is_remote'] else 'Hybrid' if 'Hybrid' in strategy['name'] else 'Any'}", file=sys.stderr)
-                    
-                    jobs_df = scrape_jobs(
-                        site_name=site_names,
-                        search_term=search_term,
-                        location=location,
-                        results_wanted=results_wanted,
-                        hours_old=hours_old,
-                        is_remote=strategy['is_remote'],
-                        job_type=strategy['job_type']
-                    )
-                    
-                    if not jobs_df.empty:
-                        # Convert to dict
-                        jobs_df = jobs_df.where(pd.notna(jobs_df), None)
-                        jobs_list = jobs_df.to_dict(orient="records")
-                        
-                        # Add metadata
-                        for job in jobs_list:
-                            job = clean_nan_values(job)
-                            job['_strategy_name'] = strategy['name']
-                            job['_priority'] = strategy['priority']
-                            all_jobs.append(job)
-                            
-                        print(f"Found {len(jobs_list)} jobs", file=sys.stderr)
-                    else:
-                        print(f"No jobs found", file=sys.stderr)
-                        
-                except Exception as e:
-                    print(f"Error scraping: {str(e)}", file=sys.stderr)
-                    continue
+                tasks.append({
+                    "strategy": strategy,
+                    "location": location,
+                    "keyword": keyword,
+                    "site_names": site_names,
+                    "results_wanted": results_wanted,
+                    "hours_old": hours_old
+                })
+
+    print(f"\nStarting {len(tasks)} search tasks in parallel...", file=sys.stderr)
+
+    # Execute efficiently with ThreadPool
+    # Reduce max_workers if getting too many 429s. 5 is a safe starting point.
+    with ThreadPoolExecutor(max_workers=5) as executor:
+        future_to_task = {
+            executor.submit(scrape_single_task, **task_kwargs): task_kwargs 
+            for task_kwargs in tasks
+        }
+        
+        for future in as_completed(future_to_task):
+            try:
+                result_jobs = future.result()
+                all_jobs.extend(result_jobs)
+            except Exception as e:
+                print(f"Task failed: {e}", file=sys.stderr)
 
     # Post-processing: Filter
     all_jobs = filter_jobs(all_jobs, hours_old)
@@ -193,9 +226,9 @@ def scrape_jobs_by_keyword(
     # Sort by priority
     all_jobs.sort(key=lambda x: x.get('_priority', 999))
     
-    # Clean temporary fields
+    # Clean temporary fields & Dedup
     jobs_clean = []
-    seen_links = set() # Dedup by link
+    seen_links = set() 
     
     for job in all_jobs:
         link = job.get('job_url')
@@ -204,8 +237,6 @@ def scrape_jobs_by_keyword(
         if link: 
             seen_links.add(link)
             
-        # Keep strategy name for user visibility? Maybe useful.
-        # Remove priority for final output
         job.pop('_priority', None)
         jobs_clean.append(job)
     
