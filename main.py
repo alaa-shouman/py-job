@@ -12,7 +12,7 @@ app = FastAPI(
 @app.get("/scrape")
 def fetch_jobs(
     titles: str = "Software Engineer", 
-    skills: str = "React,Python", 
+    skills: str = "React", 
     results: int = 50, 
     hours_old: int = 48
 ):

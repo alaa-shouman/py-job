@@ -173,7 +173,7 @@ def scrape_jobs_by_keyword(
     """
     
     if site_names is None:
-        site_names = ["linkedin", "indeed", "glassdoor", "zip_recruiter", "google"]
+        site_names = ["linkedin", "indeed", "google"]
         
     # Generate keywords
     keywords = generate_smart_keywords(titles, skills)
