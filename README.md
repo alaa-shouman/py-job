@@ -13,30 +13,36 @@ pip install -r requirements.txt
 ### Command-line Interface
 
 ```bash
-python3 scraper.py "<keyword1>,<keyword2>" "<location>" [results] [hours_old]
+python3 scraper.py "<keyword1>,<keyword2>" [location] [results] [hours_old] [--no-priority]
 ```
+
+**By default**, the script now prioritizes:
+1. 🇱🇧 **Lebanon** jobs first
+2. 🇸🇦 **Saudi Arabia** remote positions
+3. 🇦🇪 **UAE** remote positions
 
 **Examples:**
 
 ```bash
-# Single keyword, remote jobs
-python3 scraper.py "Software Engineer" "Remote"
+# Default: Search Lebanon, Saudi Arabia, and UAE with priority
+python3 scraper.py "Software Engineer,React Developer"
 
-# Multiple keywords
-python3 scraper.py "Software Engineer,Python Developer" "Remote" 50 24
+# With custom parameters (still uses priority)
+python3 scraper.py "DevOps Engineer" 50 48
 
-# With custom result count and time filter
-python3 scraper.py "DevOps Engineer" "New York, NY" 100 48
+# Search only specific location (disable priority)
+python3 scraper.py "Python Developer" "Remote" 50 24 --no-priority
 
-# Default values
-python3 scraper.py "Data Scientist" "San Francisco"
+# Search multiple custom locations (disable priority)
+python3 scraper.py "Data Scientist" "usa,canada,uk" 50 24 --no-priority
 ```
 
 **Parameters:**
 - `keyword1,keyword2` (required): Job search keywords separated by commas
-- `location` (optional): Job location filter (default: "Remote")
-- `results` (optional): Number of results per keyword (default: 50)
+- `location` (optional): Job location filter (default: "Remote", ignored if priority enabled)
+- `results` (optional): Number of results per keyword per location (default: 50)
 - `hours_old` (optional): Filter jobs posted within this many hours (default: 24)
+- `--no-priority` (optional): Disable Lebanon/Gulf priority, search only specified location
 
 ### Python API
 
@@ -45,16 +51,56 @@ Use the `scraper.py` module directly in your Python code:
 ```python
 from scraper import scrape_jobs_by_keyword
 
+# Default: Prioritize Lebanon, Saudi Arabia, UAE
 result = scrape_jobs_by_keyword(
-    keywords=["Software Engineer", "Python Developer"],
+    keywords=["Software Engineer", "React Developer"],
+    results_wanted=50,
+    hours_old=24,
+    prioritize_lebanon=True  # Default
+)
+
+# Or search specific location only
+result = scrape_jobs_by_keyword(
+    keywords=["Python Developer"],
     location="Remote",
     results_wanted=50,
-    hours_old=24
+    hours_old=24,
+    prioritize_lebanon=False
 )
 
 print(result['total_jobs'])
+print(result['location'])
 print(result['jobs'])
 ```
+
+### FastAPI Web Server
+
+Start the API server:
+
+```bash
+python3 main.py
+# Server runs at http://localhost:8000
+```
+
+**API Endpoints:**
+
+```bash
+# Default: Search with Lebanon/Gulf priority
+GET http://localhost:8000/scrape?keywords=Software Engineer,React&results=50&hours_old=48
+
+# Disable priority for custom location
+GET http://localhost:8000/scrape?keywords=Python Developer&location=Remote&prioritize_lebanon=false
+
+# Health check
+GET http://localhost:8000/health
+```
+
+**Query Parameters:**
+- `keywords`: Comma-separated job keywords (default: "Software Engineer,React,React Native")
+- `location`: Job location (default: "Remote", ignored if prioritize_lebanon=true)
+- `results`: Number of results per keyword per location (default: 50)
+- `hours_old`: Filter jobs posted within hours (default: 48)
+- `prioritize_lebanon`: Enable Lebanon/Gulf priority (default: true)
 
 ## Output Format
 
