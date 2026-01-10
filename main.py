@@ -11,32 +11,37 @@ app = FastAPI(
 
 @app.get("/scrape")
 def fetch_jobs(
-    keywords: str = "Software Engineer,React,React Native", 
-    location: str = "Remote", 
+    titles: str = "Software Engineer", 
+    skills: str = "React,Python", 
     results: int = 50, 
-    hours_old: int = 48,
-    prioritize_lebanon: bool = True
+    hours_old: int = 48
 ):
     """
-    Scrape job listings with optional Lebanon and Gulf countries prioritization.
+    Scrape job listings using personalized priority strategy for Lebanese developers.
+    
+    Strategies:
+    1. Lebanon / Remote
+    2. Lebanon / Hybrid
+    3. Gulf (Saudi, UAE) / Remote
+    4. Gulf / Hybrid
     
     Args:
-        keywords: Comma-separated job keywords (e.g., "Software Engineer,React")
-        location: Job location (ignored if prioritize_lebanon=True)
-        results: Number of results per keyword per location
+        titles: Comma-separated job titles (e.g., "Software Engineer,Frontend Developer")
+        skills: Comma-separated skills (e.g., "React,Python")
+        results: Number of results per keyword per strategy
         hours_old: Filter jobs posted within this many hours
-        prioritize_lebanon: If True, searches Lebanon first, then Saudi & UAE (default: True)
     
     Returns:
-        JSON with job listings sorted by location priority
+        JSON with job listings sorted by location priority, filtered by title and date.
     """
-    keywords_list = [k.strip() for k in keywords.split(",")]
+    titles_list = [t.strip() for t in titles.split(",")]
+    skills_list = [s.strip() for s in skills.split(",")] if skills else []
+    
     result = scrape_jobs_by_keyword(
-        keywords=keywords_list,
-        location=location,
+        titles=titles_list,
+        skills=skills_list,
         results_wanted=results,
-        hours_old=hours_old,
-        prioritize_lebanon=prioritize_lebanon
+        hours_old=hours_old
     )
     
     return result
