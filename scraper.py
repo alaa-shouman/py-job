@@ -167,6 +167,7 @@ def scrape_jobs_by_keyword(
     results_wanted: int = 50,
     hours_old: int = 24,
     site_names: Optional[List[str]] = None,
+    lebanon: bool = False,
 ) -> dict:
     """
     Scrape jobs using a personalized priority strategy in PARALLEL.
@@ -180,11 +181,18 @@ def scrape_jobs_by_keyword(
     print(f"Generated keywords: {keywords}", file=sys.stderr)
     
     # Define Strategies
-    strategies = [
-        {"name": "Lebanon Remote", "locations": ["Lebanon"], "is_remote": True, "job_type": None, "priority": 1, "keyword_suffix": ""},
-        {"name": "Lebanon Hybrid", "locations": ["Lebanon"], "is_remote": False, "job_type": None, "priority": 2, "keyword_suffix": " Hybrid"},
-        {"name": "Gulf Remote", "locations": ["Saudi Arabia", "United Arab Emirates"], "is_remote": True, "job_type": None, "priority": 3, "keyword_suffix": ""},
-        {"name": "Gulf Hybrid", "locations": ["Saudi Arabia", "United Arab Emirates"], "is_remote": False, "job_type": None, "priority": 4, "keyword_suffix": " Hybrid"},
+    strategies = []
+    if lebanon:
+        strategies = [
+            {"name": "Lebanon Remote", "locations": ["Lebanon"], "is_remote": True, "job_type": None, "priority": 1, "keyword_suffix": ""},
+            {"name": "Lebanon Hybrid", "locations": ["Lebanon"], "is_remote": False, "job_type": None, "priority": 2, "keyword_suffix": " Hybrid"},
+        ]
+    else:
+        strategies = [
+            {"name": "Gulf Remote", "locations": ["Saudi Arabia", "United Arab Emirates"], "is_remote": True, "job_type": None, "priority": 3, "keyword_suffix": ""},
+            {"name": "Gulf Hybrid", "locations": ["Saudi Arabia", "United Arab Emirates"], "is_remote": False, "job_type": None, "priority": 4, "keyword_suffix": " Hybrid"},
+            {"name": "Lebanon Remote", "locations": ["Lebanon"], "is_remote": True, "job_type": None, "priority": 1, "keyword_suffix": ""},
+            {"name": "Lebanon Hybrid", "locations": ["Lebanon"], "is_remote": False, "job_type": None, "priority": 2, "keyword_suffix": " Hybrid"},
     ]
     
     all_jobs = []
