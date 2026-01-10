@@ -14,7 +14,8 @@ def fetch_jobs(
     titles: str = "Software Engineer", 
     skills: str = "React", 
     results: int = 50, 
-    hours_old: int = 48
+    hours_old: int = 48,
+    lebanon: bool = False,
 ):
     """
     Scrape job listings using personalized priority strategy for Lebanese developers.
@@ -41,7 +42,8 @@ def fetch_jobs(
         titles=titles_list,
         skills=skills_list,
         results_wanted=results,
-        hours_old=hours_old
+        hours_old=hours_old,
+        lebanon=lebanon
     )
     
     return result
