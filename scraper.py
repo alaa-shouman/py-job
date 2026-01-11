@@ -279,7 +279,6 @@ def main():
     skills_str = sys.argv[2] if len(sys.argv) > 2 else ""
     results_wanted = int(sys.argv[3]) if len(sys.argv) > 3 else 50
     hours_old = int(sys.argv[4]) if len(sys.argv) > 4 else 24
-    lebanon = bool(sys.argv[5])
     titles = [t.strip() for t in titles_str.split(",")]
     skills = [s.strip() for s in skills_str.split(",")] if skills_str else []
     
@@ -288,7 +287,6 @@ def main():
         skills=skills,
         results_wanted=results_wanted,
         hours_old=hours_old,
-        lebanon=lebanon,
     )
     
     print(json.dumps(result, indent=2, default=str))
