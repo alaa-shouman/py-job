@@ -198,7 +198,6 @@ def scrape_jobs_by_keyword(
     all_jobs = []
     tasks = []
 
-    # Prepare tasks for parallel execution
     for strategy in strategies:
         for location in strategy['locations']:
             for keyword in keywords:
@@ -213,8 +212,6 @@ def scrape_jobs_by_keyword(
 
     print(f"\nStarting {len(tasks)} search tasks in parallel...", file=sys.stderr)
 
-    # Execute efficiently with ThreadPool
-    # Reduce max_workers if getting too many 429s. 5 is a safe starting point.
     with ThreadPoolExecutor(max_workers=5) as executor:
         future_to_task = {
             executor.submit(scrape_single_task, **task_kwargs): task_kwargs 
@@ -228,13 +225,10 @@ def scrape_jobs_by_keyword(
             except Exception as e:
                 print(f"Task failed: {e}", file=sys.stderr)
 
-    # Post-processing: Filter
     all_jobs = filter_jobs(all_jobs, hours_old)
     
-    # Sort by priority
     all_jobs.sort(key=lambda x: x.get('_priority', 999))
     
-    # Clean temporary fields & Dedup
     jobs_clean = []
     seen_links = set() 
     
@@ -281,17 +275,14 @@ def main():
         python scraper.py "Python Developer" "usa,canada,uk" 50 24 --no-priority
     """
     
-    # Parse command-line arguments
     titles_str = sys.argv[1]
     skills_str = sys.argv[2] if len(sys.argv) > 2 else ""
     results_wanted = int(sys.argv[3]) if len(sys.argv) > 3 else 50
     hours_old = int(sys.argv[4]) if len(sys.argv) > 4 else 24
     
-    # Split by comma
     titles = [t.strip() for t in titles_str.split(",")]
     skills = [s.strip() for s in skills_str.split(",")] if skills_str else []
     
-    # Scrape jobs
     result = scrape_jobs_by_keyword(
         titles=titles,
         skills=skills,
@@ -299,7 +290,6 @@ def main():
         hours_old=hours_old
     )
     
-    # Output as JSON to stdout
     print(json.dumps(result, indent=2, default=str))
 
 
